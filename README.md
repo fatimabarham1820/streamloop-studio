@@ -19,3 +19,5 @@ Requires **Node.js 18+** and **FFmpeg**:
 ```bash
 npm install
 npm start
+
+Then open http://localhost:3000
