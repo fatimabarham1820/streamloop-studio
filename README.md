@@ -1,26 +1,21 @@
-# StreamLoop Studio — Serveur YouTube Live 24/7 & Programmé
+# StreamLoop Studio — YouTube Live 24/7 & Scheduled Streamer
+
 [[https://render.com/images/deploy-to-render-button.svg]](https://render.com/deploy?repo=https://github.com/fatimabarham1820/streamloop-studio)
 
-Ce dossier contient le site web **et** le serveur Node.js + FFmpeg qui diffuse réellement vos vidéos en direct sur YouTube Live via RTMP (en boucle 24/7 ou programmé à une date précise).
+Free open-source web studio to stream your videos **24/7 on loop** or **on a schedule** directly to **YouTube Live (RTMP)** using **Node.js + Express + FFmpeg**.
 
-## Prérequis
-1. **Node.js** (v18 ou plus) : https://nodejs.org
-2. **FFmpeg** installé et accessible dans le terminal (`ffmpeg -version`) :
-   - **Windows** : `winget install Gyan.FFmpeg`
-   - **Ubuntu / Debian (VPS)** : `sudo apt update && sudo apt install -y ffmpeg`
-   - **macOS** : `brew install ffmpeg`
+## Features / Fonctionnalités
+- **YouTube Live RTMP Key Manager** — manage multiple channels & backup servers.
+- **24/7 Loop & Scheduled Mode** — continuous looping or automatic start/stop at any date & time.
+- **Browser Video Upload & Direct URLs** — upload MP4/MOV/MKV files or add direct links.
+- **Custom Encoding** — 1080p / 720p / 480p, 30/60 FPS, custom bitrate, auto-reconnect.
+- **1-Click Cloud Deploy** — pre-configured `Dockerfile` + `render.yaml`.
 
-## Installation et lancement
+## 1-Click Deploy (No Terminal)
+Click the **Deploy to Render** button above to launch your own private instance in 2 minutes.
+
+## Local Install
+Requires **Node.js 18+** and **FFmpeg**:
 ```bash
 npm install
 npm start
-```
-
-Ouvrez ensuite votre navigateur sur : **http://localhost:3000**
-
-## Comment diffuser en direct sur YouTube
-1. Ouvrez **YouTube Studio** → **Passer au direct** → copiez votre **Clé de flux** (Stream Key).
-2. Collez-la dans le champ **Clé de flux** de StreamLoop Studio.
-3. Importez vos vidéos (MP4, MOV, MKV) dans la file de lecture.
-4. Choisissez **En boucle** (pour un live 24/7) ou **Programmé** (pour un démarrage/arrêt automatique).
-5. Cliquez sur **Lancer le streaming** : FFmpeg démarre et envoie le flux directement vers YouTube Live.
