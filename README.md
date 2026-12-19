@@ -1,4 +1,5 @@
 # StreamLoop Studio — Serveur YouTube Live 24/7 & Programmé
+[[https://render.com/images/deploy-to-render-button.svg]](https://render.com/deploy?repo=https://github.com/fatimabarham1820/streamloop-studio)
 
 Ce dossier contient le site web **et** le serveur Node.js + FFmpeg qui diffuse réellement vos vidéos en direct sur YouTube Live via RTMP (en boucle 24/7 ou programmé à une date précise).
 
