@@ -1,0 +1,13 @@
+{
+  "name": "streamloop-youtube-live-studio",
+  "version": "1.0.0",
+  "description": "Serveur Node.js + FFmpeg pour diffuser vos vidéos en boucle ou programmées en direct sur YouTube Live via RTMP.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: streamloop-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /health

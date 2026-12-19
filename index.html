@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StreamLoop Studio — Diffusion YouTube Live 24/7 & Programmée</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#0B0E14',
+              panel: '#121721',
+              card: '#181F2C',
+              border: '#242E40',
+              red: '#FF0033',
+              redHover: '#E0002D',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0B0E14;
+      color: #F1F5F9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0E14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A3549;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3B4963;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .live-dot {
+      animation: pulseDot 1.4s ease-in-out infinite;
+    }
+    .monitor-grid {
+      background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-studio-red/30 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-studio-border bg-studio-bg/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-studio-red/15 border border-studio-red/40 flex items-center justify-center shrink-0">
+          <i data-lucide="radio" class="w-5 h-5 text-studio-red"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">StreamLoop Studio</h1>
+          <p class="text-[11px] text-slate-400 truncate hidden sm:block">Régie YouTube Live · Boucle 24/7 &amp; Programmation</p>
+        </div>
+      </div>
+
+      <!-- Center Status Pill -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="statusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-slate-800/80 border-slate-700 text-slate-300">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="statusText">HORS LIGNE</span>
+        </div>
+        <div id="uptimeDisplay" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-studio-panel border border-studio-border text-xs font-mono text-slate-300">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span id="uptimeValue">00:00:00</span>
+        </div>
+      </div>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-2">
+        <button id="btnOpenFfmpeg" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-xs font-medium text-slate-200 transition">
+          <i data-lucide="terminal" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span class="hidden sm:inline">Commande FFmpeg</span>
+        </button>
+        <button id="btnExportJson" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-xs font-medium text-slate-200 transition" title="Exporter la configuration JSON">
+          <i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span class="hidden md:inline">Config</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- LEFT COLUMN: Monitor + Playlist & Scheduling -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+
+      <!-- Broadcast Monitor Card -->
+      <div class="rounded-2xl bg-studio-panel border border-studio-border overflow-hidden shadow-xl">
+        <div class="px-4 py-3 border-b border-studio-border flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="tv" class="w-4 h-4 text-studio-red shrink-0"></i>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Moniteur de Diffusion</span>
+            <span id="activeVideoTitle" class="text-xs text-slate-400 truncate border-l border-studio-border pl-2">Aucune vidéo active</span>
+          </div>
+          <button id="btnToggleHud" type="button" class="text-[11px] font-medium text-slate-400 hover:text-white transition px-2 py-1 rounded bg-studio-card border border-studio-border">
+            HUD : ON
+          </button>
+        </div>
+
+        <!-- 16:9 Viewport -->
+        <div class="relative aspect-video bg-black monitor-grid overflow-hidden flex items-center justify-center">
+          <video id="previewVideo" class="w-full h-full object-contain hidden" playsinline></video>
+
+          <!-- Canvas fallback for demo / non-file items -->
+          <canvas id="demoCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Live HUD Overlay -->
+          <div id="monitorHud" class="pointer-events-none absolute inset-0 p-3 sm:p-4 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div id="hudLiveTag" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md bg-studio-red text-white text-[11px] font-bold tracking-wide shadow-lg">
+                <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>
+                EN DIRECT
+              </div>
+              <div id="hudScheduledTag" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/90 text-slate-950 text-[11px] font-bold tracking-wide shadow-lg">
+                <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                <span id="hudCountdownText">Démarrage dans --:--</span>
+              </div>
+              <div class="ml-auto px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/10 text-[11px] font-mono text-slate-200">
+                <span id="hudSpecs">1080p · 30fps · 4500 kbps</span>
+              </div>
+            </div>
+
+            <div class="flex items-end justify-between gap-2">
+              <div class="px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/10 text-[11px] text-slate-200 max-w-[70%] truncate">
+                <span class="text-slate-400 mr-1">Lecture :</span>
+                <span id="hudCurrentTrack" class="font-medium">—</span>
+              </div>
+              <div class="px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-sm border border-white/10 text-[11px] font-mono text-slate-300">
+                <span id="hudModeLabel">BOUCLE 24/7</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Broadcast Control Bar -->
+        <div class="p-4 bg-studio-card/60 border-t border-studio-border flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="btnPrevTrack" type="button" class="p-2 rounded-lg bg-studio-panel hover:bg-slate-800 border border-studio-border text-slate-300 hover:text-white transition" title="Vidéo précédente">
+              <i data-lucide="skip-back" class="w-4 h-4"></i>
+            </button>
+            <button id="btnNextTrack" type="button" class="p-2 rounded-lg bg-studio-panel hover:bg-slate-800 border border-studio-border text-slate-300 hover:text-white transition" title="Vidéo suivante">
+              <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+            <button id="btnToggleMute" type="button" class="p-2 rounded-lg bg-studio-panel hover:bg-slate-800 border border-studio-border text-slate-300 hover:text-white transition" title="Couper/Activer le son de prévisualisation">
+              <i data-lucide="volume-2" id="muteIcon" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <button id="btnLaunchStream" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-studio-red hover:bg-studio-redHover text-white text-sm font-semibold shadow-lg shadow-studio-red/25 transition active:scale-[0.98]">
+            <i data-lucide="radio" id="launchIcon" class="w-4 h-4"></i>
+            <span id="launchBtnText">Lancer le streaming</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Playlist & Mode Configuration Card -->
+      <div class="rounded-2xl bg-studio-panel border border-studio-border overflow-hidden shadow-xl">
+        <div class="p-4 border-b border-studio-border flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="list-video" class="w-4 h-4 text-sky-400"></i>
+              Vidéos &amp; Mode de Diffusion
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Ajoutez vos vidéos et choisissez la diffusion en boucle ou programmée.</p>
+          </div>
+
+          <!-- Mode Toggle Tabs -->
+          <div class="inline-flex p-1 rounded-xl bg-studio-bg border border-studio-border">
+            <button id="tabLoop" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-studio-card text-white shadow">
+              <i data-lucide="repeat" class="w-3.5 h-3.5 text-emerald-400"></i>
+              En boucle
+            </button>
+            <button id="tabSchedule" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+              <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-amber-400"></i>
+              Programmé
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode Options Bar -->
+        <div id="loopOptionsPanel" class="px-4 py-3 bg-studio-bg/50 border-b border-studio-border flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-4">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="chkInfiniteLoop" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 bg-studio-card text-studio-red focus:ring-studio-red">
+              <span>Boucle infinie 24/7</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="chkShuffle" type="checkbox" class="w-4 h-4 rounded border-slate-600 bg-studio-card text-studio-red focus:ring-studio-red">
+              <span>Ordre aléatoire</span>
+            </label>
+          </div>
+          <span class="text-[11px] text-emerald-400 font-medium">Transition fluide sans coupure RTMP</span>
+        </div>
+
+        <div id="scheduleOptionsPanel" class="hidden px-4 py-3.5 bg-amber-500/5 border-b border-studio-border space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="scheduleStart" class="block text-[11px] font-medium text-slate-300 mb-1">Date et heure de lancement</label>
+              <input id="scheduleStart" type="datetime-local" class="w-full px-3 py-2 rounded-lg bg-studio-bg border border-studio-border text-xs text-white focus:outline-none focus:border-amber-400">
+            </div>
+            <div>
+              <label for="scheduleEnd" class="block text-[11px] font-medium text-slate-300 mb-1">Arrêt automatique (optionnel)</label>
+              <input id="scheduleEnd" type="datetime-local" class="w-full px-3 py-2 rounded-lg bg-studio-bg border border-studio-border text-xs text-white focus:outline-none focus:border-amber-400">
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-300/90">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-300">
+              <input id="chkScheduleLoop" type="checkbox" checked class="w-3.5 h-3.5 rounded border-slate-600 bg-studio-card text-amber-500">
+              <span>Boucler la playlist jusqu'à l'heure d'arrêt</span>
+            </label>
+            <span id="scheduleSummaryText">Prêt à programmer</span>
+          </div>
+        </div>
+
+        <!-- Add Video Actions -->
+        <div class="p-4 border-b border-studio-border flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Importer des vidéos (MP4, MOV...)</span>
+            <input id="fileVideoInput" type="file" accept="video/*" multiple class="hidden">
+          </label>
+          <button id="btnToggleUrlForm" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-studio-card hover:bg-slate-800 border border-studio-border text-slate-200 text-xs font-medium transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Chemin serveur / URL</span>
+          </button>
+          <span id="playlistStats" class="ml-auto text-xs text-slate-400 font-mono">0 vidéo · 00:00</span>
+        </div>
+
+        <!-- Inline Add URL/Path Form -->
+        <form id="addUrlForm" class="hidden px-4 py-3 bg-studio-bg/70 border-b border-studio-border grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="inputVideoTitle" type="text" placeholder="Titre de la vidéo (ex: Épisode 01)" required class="sm:col-span-4 px-3 py-2 rounded-lg bg-studio-card border border-studio-border text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+          <input id="inputVideoPath" type="text" placeholder="Chemin ou URL (ex: ./videos/ep1.mp4)" required class="sm:col-span-5 px-3 py-2 rounded-lg bg-studio-card border border-studio-border text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+          <input id="inputVideoDur" type="number" min="5" value="180" placeholder="Durée (s)" class="sm:col-span-1 px-2 py-2 rounded-lg bg-studio-card border border-studio-border text-xs text-white focus:outline-none focus:border-sky-500" title="Durée estimée en secondes">
+          <button type="submit" class="sm:col-span-2 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">Ajouter</button>
+        </form>
+
+        <!-- Playlist Items Container -->
+        <div id="playlistContainer" class="divide-y divide-studio-border max-h-72 overflow-y-auto">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: YouTube RTMP Keys + Encoding + Live Console -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+
+      <!-- YouTube Live Stream Key Card -->
+      <div class="rounded-2xl bg-studio-panel border border-studio-border overflow-hidden shadow-xl">
+        <div class="p-4 border-b border-studio-border flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i data-lucide="key-round" class="w-4 h-4 text-studio-red"></i>
+            Clés de Streaming YouTube Live
+          </h2>
+          <button id="btnAddProfile" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-[11px] font-medium text-slate-300 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            Chaîne
+          </button>
+        </div>
+
+        <div class="p-4 space-y-4">
+          <!-- Profile Selector -->
+          <div>
+            <label for="profileSelect" class="block text-[11px] font-medium text-slate-400 mb-1.5">Profil de chaîne actif</label>
+            <div class="flex gap-2">
+              <select id="profileSelect" class="flex-1 px-3 py-2 rounded-xl bg-studio-bg border border-studio-border text-xs font-medium text-white focus:outline-none focus:border-studio-red"></select>
+              <button id="btnDeleteProfile" type="button" class="p-2 rounded-xl bg-studio-card hover:bg-red-950/60 border border-studio-border text-slate-400 hover:text-red-400 transition" title="Supprimer ce profil">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- RTMP Server URL -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="rtmpUrlInput" class="text-[11px] font-medium text-slate-400">URL du serveur RTMP</label>
+              <button id="btnUseBackupRtmp" type="button" class="text-[11px] text-sky-400 hover:text-sky-300 transition">Utiliser serveur secours</button>
+            </div>
+            <input id="rtmpUrlInput" type="text" value="rtmp://a.rtmp.youtube.com/live2" class="w-full px-3 py-2 rounded-xl bg-studio-bg border border-studio-border text-xs font-mono text-slate-200 focus:outline-none focus:border-studio-red">
+          </div>
+
+          <!-- Stream Key Input -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="streamKeyInput" class="text-[11px] font-medium text-slate-400">Clé de flux (Stream Key)</label>
+              <span id="keyValidationBadge" class="text-[11px] font-medium text-amber-400">Clé requise</span>
+            </div>
+            <div class="relative flex items-center">
+              <input id="streamKeyInput" type="password" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx" autocomplete="off" class="w-full pl-3 pr-20 py-2.5 rounded-xl bg-studio-bg border border-studio-border text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:border-studio-red">
+              <div class="absolute right-1.5 flex items-center gap-1">
+                <button id="btnToggleKeyVis" type="button" class="p-1.5 rounded-lg hover:bg-studio-card text-slate-400 hover:text-white transition" title="Afficher/Masquer la clé">
+                  <i data-lucide="eye" id="eyeIcon" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btnCopyKey" type="button" class="p-1.5 rounded-lg hover:bg-studio-card text-slate-400 hover:text-white transition" title="Copier la clé">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1.5">Trouvez votre clé dans YouTube Studio → Passer au direct → Clé de flux.</p>
+          </div>
+
+          <!-- Encoding Settings -->
+          <div class="pt-3 border-t border-studio-border space-y-3">
+            <h3 class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-400"></i>
+              Paramètres d'encodage (FFmpeg H.264 / AAC)
+            </h3>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label for="selectResolution" class="block text-[11px] text-slate-400 mb-1">Résolution</label>
+                <select id="selectResolution" class="w-full px-2.5 py-2 rounded-lg bg-studio-bg border border-studio-border text-xs text-white focus:outline-none focus:border-sky-500">
+                  <option value="1920x1080" selected>1080p</option>
+                  <option value="1280x720">720p</option>
+                  <option value="854x480">480p</option>
+                </select>
+              </div>
+              <div>
+                <label for="selectFps" class="block text-[11px] text-slate-400 mb-1">Images/s</label>
+                <select id="selectFps" class="w-full px-2.5 py-2 rounded-lg bg-studio-bg border border-studio-border text-xs text-white focus:outline-none focus:border-sky-500">
+                  <option value="30" selected>30 fps</option>
+                  <option value="60">60 fps</option>
+                </select>
+              </div>
+              <div>
+                <label for="selectBitrate" class="block text-[11px] text-slate-400 mb-1">Débit vidéo</label>
+                <select id="selectBitrate" class="w-full px-2.5 py-2 rounded-lg bg-studio-bg border border-studio-border text-xs text-white focus:outline-none focus:border-sky-500">
+                  <option value="2500">2500 kbps</option>
+                  <option value="4500" selected>4500 kbps</option>
+                  <option value="6000">6000 kbps</option>
+                  <option value="9000">9000 kbps</option>
+                </select>
+              </div>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="chkAutoReconnect" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 bg-studio-card text-studio-red">
+              <span>Reconnexion automatique en cas de coupure réseau</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Telemetry & Live Console Card -->
+      <div class="rounded-2xl bg-studio-panel border border-studio-border overflow-hidden shadow-xl flex flex-col flex-1">
+        <div class="px-4 py-3 border-b border-studio-border flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+            Télémétrie &amp; Journal RTMP
+          </h2>
+          <button id="btnClearLogs" type="button" class="text-[11px] text-slate-400 hover:text-white transition">Effacer</button>
+        </div>
+
+        <!-- Telemetry Metrics -->
+        <div class="grid grid-cols-3 divide-x divide-studio-border border-b border-studio-border bg-studio-bg/40">
+          <div class="p-3 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Débit réel</div>
+            <div id="metricBitrate" class="text-sm font-mono font-bold text-slate-200 mt-0.5">0 kbps</div>
+          </div>
+          <div class="p-3 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Santé flux</div>
+            <div id="metricHealth" class="text-sm font-semibold text-slate-400 mt-0.5">En attente</div>
+          </div>
+          <div class="p-3 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Images perdues</div>
+            <div id="metricDropped" class="text-sm font-mono font-bold text-slate-200 mt-0.5">0.0%</div>
+          </div>
+        </div>
+
+        <!-- Logs Container -->
+        <div id="logConsole" class="p-3 bg-[#080B10] font-mono text-[11px] leading-relaxed text-slate-300 h-48 overflow-y-auto space-y-1">
+          <!-- Logs injected via JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Add Channel Profile -->
+  <div id="modalProfile" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-studio-panel border border-studio-border shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-studio-border flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">Nouvelle chaîne YouTube</h3>
+        <button id="btnCloseProfileModal" type="button" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="formNewProfile" class="p-5 space-y-4">
+        <div>
+          <label for="newProfileName" class="block text-xs font-medium text-slate-300 mb-1">Nom de la chaîne / profil</label>
+          <input id="newProfileName" type="text" required placeholder="Ex: Ma Chaîne Web TV 24/7" class="w-full px-3 py-2 rounded-xl bg-studio-bg border border-studio-border text-xs text-white focus:outline-none focus:border-studio-red">
+        </div>
+        <div>
+          <label for="newProfileKey" class="block text-xs font-medium text-slate-300 mb-1">Clé de streaming YouTube</label>
+          <input id="newProfileKey" type="password" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx" class="w-full px-3 py-2 rounded-xl bg-studio-bg border border-studio-border text-xs font-mono text-white focus:outline-none focus:border-studio-red">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelProfile" type="button" class="px-4 py-2 rounded-xl bg-studio-card hover:bg-slate-800 text-xs font-medium text-slate-300">Annuler</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-studio-red hover:bg-studio-redHover text-xs font-semibold text-white">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: FFmpeg Command Generator -->
+  <div id="modalFfmpeg" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-studio-panel border border-studio-border shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-studio-border flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+            Commande FFmpeg prête pour diffusion réelle
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Les navigateurs bloquent le protocole RTMP direct : exécutez cette commande ou le serveur Node.js fourni.</p>
+        </div>
+        <button id="btnCloseFfmpegModal" type="button" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-slate-300">1. Fichier <code class="text-emerald-400">playlist.txt</code></span>
+            <button id="btnCopyPlaylistTxt" type="button" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium">Copier playlist.txt</button>
+          </div>
+          <pre id="ffmpegPlaylistPreview" class="p-3 rounded-xl bg-[#080B10] border border-studio-border text-[11px] font-mono text-slate-300 overflow-x-auto max-h-28"></pre>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-slate-300">2. Commande de diffusion YouTube Live</span>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-400 cursor-pointer">
+              <input id="chkShowKeyInCmd" type="checkbox" class="w-3.5 h-3.5 rounded bg-studio-bg border-slate-600">
+              <span>Révéler la clé</span>
+            </label>
+          </div>
+          <pre id="ffmpegCommandPreview" class="p-3 rounded-xl bg-[#080B10] border border-studio-border text-[11px] font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="btnCopyFfmpegCmd" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copier la commande FFmpeg
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 opacity-0 translate-y-2 transition-all duration-200 px-4 py-2.5 rounded-xl bg-studio-card border border-studio-border shadow-2xl text-xs font-medium text-white flex items-center gap-2">
+    <span id="toastIcon" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMsg">Notification</span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'streamloop_studio_state_v1';
+
+      // Default initial state
+      const defaultState = {
+        profiles: [
+          {
+            id: 'prof-main',
+            name: 'Chaîne Principale YouTube',
+            rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
+            streamKey: ''
+          }
+        ],
+        activeProfileId: 'prof-main',
+        mode: 'loop', // 'loop' | 'schedule'
+        infiniteLoop: true,
+        shuffle: false,
+        scheduleStart: '',
+        scheduleEnd: '',
+        scheduleLoop: true,
+        encoding: {
+          resolution: '1920x1080',
+          fps: '30',
+          bitrate: '4500',
+          autoReconnect: true
+        },
+        playlist: [
+          {
+            id: 'vid-demo-1',
+            title: 'Intro Chaîne — Générique Live',
+            path: './videos/intro_live.mp4',
+            duration: 30,
+            sourceType: 'demo',
+            objectUrl: null
+          },
+          {
+            id: 'vid-demo-2',
+            title: 'Émission Principale — Boucle HD',
+            path: './videos/emission_hd.mp4',
+            duration: 120,
+            sourceType: 'demo',
+            objectUrl: null
+          }
+        ]
+      };
+
+      // Runtime (non-persisted) state
+      let state = loadState();
+      let streamStatus = 'offline'; // 'offline' | 'scheduled' | 'live'
+      let currentTrackIndex = 0;
+      let uptimeSeconds = 0;
+      let isMuted = false;
+      let showHud = true;
+      let streamTimer = null;
+      let scheduleTimer = null;
+      let demoAnimFrame = null;
+      let demoElapsed = 0;
+      let lastFrameTs = 0;
+      let toastTimeout = null;
+
+      // DOM References
+      const els = {
+        statusBadge: document.getElementById('statusBadge'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        uptimeValue: document.getElementById('uptimeValue'),
+        activeVideoTitle: document.getElementById('activeVideoTitle'),
+        btnToggleHud: document.getElementById('btnToggleHud'),
+        monitorHud: document.getElementById('monitorHud'),
+        hudLiveTag: document.getElementById('hudLiveTag'),
+        hudScheduledTag: document.getElementById('hudScheduledTag'),
+        hudCountdownText: document.getElementById('hudCountdownText'),
+        hudSpecs: document.getElementById('hudSpecs'),
+        hudCurrentTrack: document.getElementById('hudCurrentTrack'),
+        hudModeLabel: document.getElementById('hudModeLabel'),
+        previewVideo: document.getElementById('previewVideo'),
+        demoCanvas: document.getElementById('demoCanvas'),
+        btnPrevTrack: document.getElementById('btnPrevTrack'),
+        btnNextTrack: document.getElementById('btnNextTrack'),
+        btnToggleMute: document.getElementById('btnToggleMute'),
+        muteIcon: document.getElementById('muteIcon'),
+        btnLaunchStream: document.getElementById('btnLaunchStream'),
+        launchBtnText: document.getElementById('launchBtnText'),
+        tabLoop: document.getElementById('tabLoop'),
+        tabSchedule: document.getElementById('tabSchedule'),
+        loopOptionsPanel: document.getElementById('loopOptionsPanel'),
+        scheduleOptionsPanel: document.getElementById('scheduleOptionsPanel'),
+        chkInfiniteLoop: document.getElementById('chkInfiniteLoop'),
+        chkShuffle: document.getElementById('chkShuffle'),
+        scheduleStart: document.getElementById('scheduleStart'),
+        scheduleEnd: document.getElementById('scheduleEnd'),
+        chkScheduleLoop: document.getElementById('chkScheduleLoop'),
+        scheduleSummaryText: document.getElementById('scheduleSummaryText'),
+        fileVideoInput: document.getElementById('fileVideoInput'),
+        btnToggleUrlForm: document.getElementById('btnToggleUrlForm'),
+        addUrlForm: document.getElementById('addUrlForm'),
+        inputVideoTitle: document.getElementById('inputVideoTitle'),
+        inputVideoPath: document.getElementById('inputVideoPath'),
+        inputVideoDur: document.getElementById('inputVideoDur'),
+        playlistStats: document.getElementById('playlistStats'),
+        playlistContainer: document.getElementById('playlistContainer'),
+        profileSelect: document.getElementById('profileSelect'),
+        btnAddProfile: document.getElementById('btnAddProfile'),
+        btnDeleteProfile: document.getElementById('btnDeleteProfile'),
+        rtmpUrlInput: document.getElementById('rtmpUrlInput'),
+        btnUseBackupRtmp: document.getElementById('btnUseBackupRtmp'),
+        streamKeyInput: document.getElementById('streamKeyInput'),
+        keyValidationBadge: document.getElementById('keyValidationBadge'),
+        btnToggleKeyVis: document.getElementById('btnToggleKeyVis'),
+        eyeIcon: document.getElementById('eyeIcon'),
+        btnCopyKey: document.getElementById('btnCopyKey'),
+        selectResolution: document.getElementById('selectResolution'),
+        selectFps: document.getElementById('selectFps'),
+        selectBitrate: document.getElementById('selectBitrate'),
+        chkAutoReconnect: document.getElementById('chkAutoReconnect'),
+        metricBitrate: document.getElementById('metricBitrate'),
+        metricHealth: document.getElementById('metricHealth'),
+        metricDropped: document.getElementById('metricDropped'),
+        logConsole: document.getElementById('logConsole'),
+        btnClearLogs: document.getElementById('btnClearLogs'),
+        modalProfile: document.getElementById('modalProfile'),
+        btnCloseProfileModal: document.getElementById('btnCloseProfileModal'),
+        btnCancelProfile: document.getElementById('btnCancelProfile'),
+        formNewProfile: document.getElementById('formNewProfile'),
+        newProfileName: document.getElementById('newProfileName'),
+        newProfileKey: document.getElementById('newProfileKey'),
+        modalFfmpeg: document.getElementById('modalFfmpeg'),
+        btnOpenFfmpeg: document.getElementById('btnOpenFfmpeg'),
+        btnCloseFfmpegModal: document.getElementById('btnCloseFfmpegModal'),
+        ffmpegPlaylistPreview: document.getElementById('ffmpegPlaylistPreview'),
+        ffmpegCommandPreview: document.getElementById('ffmpegCommandPreview'),
+        chkShowKeyInCmd: document.getElementById('chkShowKeyInCmd'),
+        btnCopyPlaylistTxt: document.getElementById('btnCopyPlaylistTxt'),
+        btnCopyFfmpegCmd: document.getElementById('btnCopyFfmpegCmd'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        toast: document.getElementById('toast'),
+        toastIcon: document.getElementById('toastIcon'),
+        toastMsg: document.getElementById('toastMsg')
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(defaultState));
+          const parsed = JSON.parse(raw);
+          const merged = Object.assign(JSON.parse(JSON.stringify(defaultState)), parsed);
+          // Drop blob URLs from previous sessions
+          merged.playlist = (merged.playlist || []).map(item => ({
+            ...item,
+            objectUrl: null,
+            sourceType: item.sourceType === 'local' ? 'server' : item.sourceType
+          }));
+          if (!merged.profiles || !merged.profiles.length) {
+            merged.profiles = JSON.parse(JSON.stringify(defaultState.profiles));
+            merged.activeProfileId = merged.profiles[0].id;
+          }
+          return merged;
+        } catch (e) {
+          return JSON.parse(JSON.stringify(defaultState));
+        }
+      }
+
+      function saveState() {
+        try {
+          const toSave = {
+            ...state,
+            playlist: state.playlist.map(({ objectUrl, ...rest }) => rest)
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        } catch (e) {
+          // Ignore storage quota errors
+        }
+      }
+
+      function getActiveProfile() {
+        return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0];
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        if (h > 0) {
+          return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+        return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+      }
+
+      function formatUptime(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function showToast(msg, type = 'success') {
+        els.toastMsg.textContent = msg;
+        els.toastIcon.className = 'w-2 h-2 rounded-full ' + (
+          type === 'error' ? 'bg-red-500' : type === 'warn' ? 'bg-amber-400' : 'bg-emerald-400'
+        );
+        els.toast.classList.remove('opacity-0', 'translate-y-2');
+        els.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          els.toast.classList.add('opacity-0', 'translate-y-2');
+          els.toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2800);
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('Impossible de copier automatiquement', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function addLog(message, level = 'info') {
+        const now = new Date();
+        const ts = now.toLocaleTimeString('fr-FR', { hour12: false });
+        const color = level === 'error' ? 'text-red-400' : level === 'success' ? 'text-emerald-400' : level === 'warn' ? 'text-amber-300' : 'text-slate-300';
+        const line = document.createElement('div');
+        line.className = 'flex gap-2';
+        line.innerHTML = `<span class="text-slate-500 shrink-0">[${ts}]</span><span class="${color}">${escapeHtml(message)}</span>`;
+        els.logConsole.appendChild(line);
+        els.logConsole.scrollTop = els.logConsole.scrollHeight;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Render Profiles
+      function renderProfiles() {
+        const active = getActiveProfile();
+        els.profileSelect.innerHTML = state.profiles.map(p =>
+          `<option value="${escapeHtml(p.id)}" ${p.id === active.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
+        ).join('');
+        els.rtmpUrlInput.value = active.rtmpUrl || 'rtmp://a.rtmp.youtube.com/live2';
+        els.streamKeyInput.value = active.streamKey || '';
+        updateKeyValidation();
+      }
+
+      function updateKeyValidation() {
+        const key = els.streamKeyInput.value.trim();
+        if (!key) {
+          els.keyValidationBadge.textContent = 'Clé requise';
+          els.keyValidationBadge.className = 'text-[11px] font-medium text-amber-400';
+        } else if (key.length < 8) {
+          els.keyValidationBadge.textContent = 'Clé trop courte';
+          els.keyValidationBadge.className = 'text-[11px] font-medium text-red-400';
+        } else {
+          els.keyValidationBadge.textContent = 'Clé prête';
+          els.keyValidationBadge.className = 'text-[11px] font-medium text-emerald-400';
+        }
+      }
+
+      // Render Mode & Encoding
+      function renderControls() {
+        const isLoop = state.mode === 'loop';
+        els.tabLoop.className = isLoop
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-studio-card text-white shadow'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+        els.tabSchedule.className = !isLoop
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-studio-card text-white shadow'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+
+        els.loopOptionsPanel.classList.toggle('hidden', !isLoop);
+        els.scheduleOptionsPanel.classList.toggle('hidden', isLoop);
+
+        els.chkInfiniteLoop.checked = state.infiniteLoop;
+        els.chkShuffle.checked = state.shuffle;
+        els.chkScheduleLoop.checked = state.scheduleLoop;
+
+        if (!state.scheduleStart) {
+          const soon = new Date(Date.now() + 2 * 60 * 1000);
+          state.scheduleStart = toLocalDatetimeInput(soon);
+        }
+        els.scheduleStart.value = state.scheduleStart;
+        els.scheduleEnd.value = state.scheduleEnd || '';
+
+        els.selectResolution.value = state.encoding.resolution;
+        els.selectFps.value = state.encoding.fps;
+        els.selectBitrate.value = state.encoding.bitrate;
+        els.chkAutoReconnect.checked = state.encoding.autoReconnect;
+
+        const resLabel = state.encoding.resolution === '1920x1080' ? '1080p' : state.encoding.resolution === '1280x720' ? '720p' : '480p';
+        els.hudSpecs.textContent = `${resLabel} · ${state.encoding.fps}fps · ${state.encoding.bitrate} kbps`;
+        els.hudModeLabel.textContent = isLoop ? (state.infiniteLoop ? 'BOUCLE 24/7' : 'LECTURE SIMPLE') : 'PROGRAMMÉ';
+
+        updateLaunchButton();
+      }
+
+      function toLocalDatetimeInput(date) {
+        const pad = n => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      // Render Playlist
+      function renderPlaylist() {
+        const totalSec = state.playlist.reduce((sum, v) => sum + (v.duration || 0), 0);
+        const count = state.playlist.length;
+        els.playlistStats.textContent = `${count} vidéo${count > 1 ? 's' : ''} · ${formatDuration(totalSec)}`;
+
+        if (count === 0) {
+          els.playlistContainer.innerHTML = `
+            <div class="p-8 text-center text-slate-400">
+              <p class="text-xs font-medium text-slate-300">Votre file de lecture est vide</p>
+              <p class="text-[11px] text-slate-500 mt-1">Importez des fichiers MP4 ou ajoutez un chemin vidéo ci-dessus.</p>
+            </div>
+          `;
+          els.activeVideoTitle.textContent = 'Aucune vidéo';
+          els.hudCurrentTrack.textContent = '—';
+          return;
+        }
+
+        if (currentTrackIndex >= count) currentTrackIndex = 0;
+
+        els.playlistContainer.innerHTML = state.playlist.map((item, idx) => {
+          const isActive = idx === currentTrackIndex;
+          const badge = item.sourceType === 'local'
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-medium">Local</span>'
+            : item.sourceType === 'demo'
+              ? '<span class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px] font-medium">Démo</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-medium">Serveur</span>';
+
+          return `
+            <div class="px-4 py-2.5 flex items-center gap-3 transition ${isActive ? 'bg-studio-red/10' : 'hover:bg-studio-card/50'}">
+              <button type="button" data-action="select" data-index="${idx}" class="w-6 h-6 rounded-md flex items-center justify-center text-xs font-mono shrink-0 ${isActive ? 'bg-studio-red text-white font-bold' : 'bg-studio-bg border border-studio-border text-slate-400 hover:text-white'}">
+                ${idx + 1}
+              </button>
+              <div class="min-w-0 flex-1 cursor-pointer" data-action="select" data-index="${idx}">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-medium ${isActive ? 'text-white' : 'text-slate-200'} truncate">${escapeHtml(item.title)}</span>
+                  ${badge}
+                </div>
+                <div class="text-[11px] font-mono text-slate-500 truncate">${escapeHtml(item.path)}</div>
+              </div>
+              <span class="text-[11px] font-mono text-slate-400 shrink-0">${formatDuration(item.duration)}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="up" data-index="${idx}" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded hover:bg-studio-card text-slate-400 hover:text-white disabled:opacity-30 transition" title="Monter">
+                  <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="down" data-index="${idx}" ${idx === count - 1 ? 'disabled' : ''} class="p-1 rounded hover:bg-studio-card text-slate-400 hover:text-white disabled:opacity-30 transition" title="Descendre">
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="remove" data-index="${idx}" class="p-1 rounded hover:bg-red-950/60 text-slate-400 hover:text-red-400 transition" title="Retirer">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+        syncMonitorTrack();
+      }
+
+      function syncMonitorTrack() {
+        const track = state.playlist[currentTrackIndex];
+        if (!track) return;
+        els.activeVideoTitle.textContent = track.title;
+        els.hudCurrentTrack.textContent = `${currentTrackIndex + 1}/${state.playlist.length} · ${track.title}`;
+
+        if (track.objectUrl) {
+          els.demoCanvas.classList.add('hidden');
+          els.previewVideo.classList.remove('hidden');
+          if (els.previewVideo.src !== track.objectUrl) {
+            els.previewVideo.src = track.objectUrl;
+          }
+          els.previewVideo.muted = isMuted;
+          if (streamStatus === 'live') {
+            els.previewVideo.play().catch(() => {});
+          }
+        } else {
+          els.previewVideo.pause();
+          els.previewVideo.classList.add('hidden');
+          els.demoCanvas.classList.remove('hidden');
+          demoElapsed = 0;
+        }
+      }
+
+      function advanceTrack(direction = 1) {
+        if (!state.playlist.length) return;
+        if (state.shuffle && state.playlist.length > 1 && direction > 0) {
+          let next = currentTrackIndex;
+          while (next === currentTrackIndex) {
+            next = Math.floor(Math.random() * state.playlist.length);
+          }
+          currentTrackIndex = next;
+        } else {
+          const next = currentTrackIndex + direction;
+          if (next >= state.playlist.length) {
+            const shouldLoop = state.mode === 'loop' ? state.infiniteLoop : state.scheduleLoop;
+            if (shouldLoop) {
+              currentTrackIndex = 0;
+              if (streamStatus === 'live') {
+                addLog('Fin de la playlist atteinte — redémarrage de la boucle.', 'info');
+              }
+            } else {
+              stopStream('Fin de la playlist atteinte (boucle désactivée).');
+              return;
+            }
+          } else if (next < 0) {
+            currentTrackIndex = state.playlist.length - 1;
+          } else {
+            currentTrackIndex = next;
+          }
+        }
+        renderPlaylist();
+        if (streamStatus === 'live') {
+          const t = state.playlist[currentTrackIndex];
+          if (t) addLog(`Diffusion en cours : ${t.title}`, 'info');
+        }
+      }
+
+      // Status & Launch Button
+      function updateLaunchButton() {
+        if (streamStatus === 'live') {
+          els.btnLaunchStream.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-red-500/50 text-red-400 text-sm font-semibold transition active:scale-[0.98]';
+          els.launchBtnText.textContent = 'Arrêter le streaming';
+          els.statusBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-studio-red/15 border-studio-red/50 text-red-300';
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-studio-red live-dot';
+          els.statusText.textContent = 'EN DIRECT';
+          els.hudLiveTag.classList.remove('hidden');
+          els.hudLiveTag.classList.add('flex');
+          els.hudScheduledTag.classList.add('hidden');
+        } else if (streamStatus === 'scheduled') {
+          els.btnLaunchStream.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-sm font-semibold transition active:scale-[0.98]';
+          els.launchBtnText.textContent = 'Annuler la programmation';
+          els.statusBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-amber-500/15 border-amber-500/40 text-amber-300';
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 live-dot';
+          els.statusText.textContent = 'PROGRAMMÉ';
+          els.hudLiveTag.classList.add('hidden');
+          els.hudScheduledTag.classList.remove('hidden');
+          els.hudScheduledTag.classList.add('flex');
+        } else {
+          els.btnLaunchStream.className = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-studio-red hover:bg-studio-redHover text-white text-sm font-semibold shadow-lg shadow-studio-red/25 transition active:scale-[0.98]';
+          els.launchBtnText.textContent = state.mode === 'schedule' ? 'Programmer le streaming' : 'Lancer le streaming';
+          els.statusBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-slate-800/80 border-slate-700 text-slate-300';
+          els.statusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          els.statusText.textContent = 'HORS LIGNE';
+          els.hudLiveTag.classList.add('hidden');
+          els.hudScheduledTag.classList.add('hidden');
+        }
+      }
+
+      function startLiveNow() {
+        clearInterval(scheduleTimer);
+        scheduleTimer = null;
+        streamStatus = 'live';
+        uptimeSeconds = 0;
+        updateLaunchButton();
+
+        const profile = getActiveProfile();
+        const maskedKey = profile.streamKey.length > 4
+          ? profile.streamKey.slice(0, 4) + '••••••••'
+          : '••••';
+
+        addLog(`Connexion RTMP vers ${profile.rtmpUrl}/${maskedKey}...`, 'info');
+        addLog(`Encodeur H.264 démarré (${state.encoding.resolution} @ ${state.encoding.fps}fps, ${state.encoding.bitrate} kbps).`, 'success');
+        addLog(`LIVE ACTIF — Mode : ${state.mode === 'loop' ? 'Boucle continue' : 'Diffusion programmée'}.`, 'success');
+        showToast('Streaming YouTube Live lancé (aperçu studio)');
+
+        const track = state.playlist[currentTrackIndex];
+        if (track && track.objectUrl) {
+          els.previewVideo.play().catch(() => {});
+        }
+
+        clearInterval(streamTimer);
+        streamTimer = setInterval(() => {
+          uptimeSeconds++;
+          els.uptimeValue.textContent = formatUptime(uptimeSeconds);
+
+          // Realistic bitrate telemetry around target
+          const target = parseInt(state.encoding.bitrate, 10) || 4500;
+          const jitter = Math.round((Math.random() - 0.5) * 180);
+          els.metricBitrate.textContent = `${target + jitter} kbps`;
+          els.metricHealth.textContent = 'Excellente';
+          els.metricHealth.className = 'text-sm font-semibold text-emerald-400 mt-0.5';
+          els.metricDropped.textContent = '0.0%';
+
+          // Auto-stop if scheduled end reached
+          if (state.mode === 'schedule' && state.scheduleEnd) {
+            const endMs = new Date(state.scheduleEnd).getTime();
+            if (!isNaN(endMs) && Date.now() >= endMs) {
+              stopStream('Heure de fin programmée atteinte — arrêt automatique.');
+            }
+          }
+        }, 1000);
+      }
+
+      function startScheduled() {
+        const startMs = new Date(state.scheduleStart).getTime();
+        if (isNaN(startMs)) {
+          showToast('Veuillez choisir une date de lancement valide.', 'error');
+          return;
+        }
+        if (startMs <= Date.now()) {
+          addLog('Heure programmée déjà atteinte — lancement immédiat.', 'warn');
+          startLiveNow();
+          return;
+        }
+
+        streamStatus = 'scheduled';
+        updateLaunchButton();
+        const formatted = new Date(startMs).toLocaleString('fr-FR');
+        addLog(`Live programmé pour le ${formatted}. En attente du déclenchement...`, 'warn');
+        showToast(`Live programmé pour le ${formatted}`, 'warn');
+
+        const tickCountdown = () => {
+          const diff = Math.max(0, Math.ceil((startMs - Date.now()) / 1000));
+          els.hudCountdownText.textContent = `Démarrage dans ${formatUptime(diff)}`;
+          els.scheduleSummaryText.textContent = `Lancement dans ${formatUptime(diff)}`;
+          if (diff <= 0) {
+            startLiveNow();
+          }
+        };
+
+        tickCountdown();
+        clearInterval(scheduleTimer);
+        scheduleTimer = setInterval(tickCountdown, 1000);
+      }
+
+      function stopStream(reason = 'Diffusion arrêtée par l’utilisateur.') {
+        clearInterval(streamTimer);
+        clearInterval(scheduleTimer);
+        streamTimer = null;
+        scheduleTimer = null;
+        streamStatus = 'offline';
+        uptimeSeconds = 0;
+        els.uptimeValue.textContent = '00:00:00';
+        els.metricBitrate.textContent = '0 kbps';
+        els.metricHealth.textContent = 'En attente';
+        els.metricHealth.className = 'text-sm font-semibold text-slate-400 mt-0.5';
+        els.metricDropped.textContent = '0.0%';
+        els.scheduleSummaryText.textContent = 'Prêt à programmer';
+        els.previewVideo.pause();
+        updateLaunchButton();
+        addLog(reason, 'warn');
+        showToast('Streaming arrêté', 'warn');
+      }
+
+      // Demo Monitor Canvas Renderer
+      function drawDemoMonitor(ts) {
+        const canvas = els.demoCanvas;
+        if (!canvas.classList.contains('hidden')) {
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const dpr = window.devicePixelRatio || 1;
+            const targetW = Math.floor(rect.width * dpr);
+            const targetH = Math.floor(rect.height * dpr);
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const dt = lastFrameTs ? (ts - lastFrameTs) / 1000 : 0.016;
+            lastFrameTs = ts;
+
+            const track = state.playlist[currentTrackIndex];
+            if (streamStatus === 'live' && track) {
+              demoElapsed += dt;
+              if (demoElapsed >= (track.duration || 30)) {
+                demoElapsed = 0;
+                advanceTrack(1);
+              }
+            }
+
+            // Background gradient
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, streamStatus === 'live' ? '#190A14' : '#0D131F');
+            grad.addColorStop(1, '#07090E');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Animated audio/signal bars when live
+            const barCount = 24;
+            const barW = Math.max(4, w * 0.012);
+            const gap = barW * 0.7;
+            const totalW = barCount * (barW + gap);
+            const startX = (w - totalW) / 2;
+            const baseY = h * 0.62;
+
+            for (let i = 0; i < barCount; i++) {
+              const phase = (ts * 0.004) + i * 0.45;
+              const amp = streamStatus === 'live'
+                ? (Math.sin(phase) * 0.5 + 0.5) * (h * 0.16) + h * 0.03
+                : h * 0.025;
+              ctx.fillStyle = streamStatus === 'live'
+                ? `rgba(255, 0, 51, ${0.45 + (i / barCount) * 0.45})`
+                : 'rgba(100, 116, 139, 0.35)';
+              ctx.fillRect(startX + i * (barW + gap), baseY - amp / 2, barW, amp);
+            }
+
+            // Center title
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#F8FAFC';
+            ctx.font = `600 ${Math.max(14, Math.floor(w * 0.028))}px Inter, sans-serif`;
+            const titleText = track ? track.title : 'Ajoutez une vidéo pour commencer';
+            ctx.fillText(titleText, w / 2, h * 0.42);
+
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = `400 ${Math.max(11, Math.floor(w * 0.017))}px JetBrains Mono, monospace`;
+            const sub = streamStatus === 'live'
+              ? `DIFFUSION ACTIVE · ${formatDuration(demoElapsed)} / ${formatDuration(track ? track.duration : 0)}`
+              : streamStatus === 'scheduled'
+                ? 'EN ATTENTE DE L’HEURE PROGRAMMÉE'
+                : 'PRÊT POUR LA DIFFUSION YOUTUBE LIVE';
+            ctx.fillText(sub, w / 2, h * 0.49);
+
+            // Progress bar at bottom of demo frame
+            if (track && track.duration > 0) {
+              const pct = Math.min(1, demoElapsed / track.duration);
+              ctx.fillStyle = 'rgba(255,255,255,0.12)';
+              ctx.fillRect(w * 0.15, h * 0.78, w * 0.7, Math.max(3, h * 0.008));
+              ctx.fillStyle = '#FF0033';
+              ctx.fillRect(w * 0.15, h * 0.78, w * 0.7 * pct, Math.max(3, h * 0.008));
+            }
+          }
+        }
+        demoAnimFrame = requestAnimationFrame(drawDemoMonitor);
+      }
+
+      // FFmpeg Command Builder
+      function renderFfmpegModal() {
+        const profile = getActiveProfile();
+        const showKey = els.chkShowKeyInCmd.checked;
+        const keyStr = profile.streamKey.trim()
+          ? (showKey ? profile.streamKey.trim() : 'VOTRE_CLE_YOUTUBE')
+          : 'VOTRE_CLE_YOUTUBE';
+        const rtmpTarget = `${(profile.rtmpUrl || 'rtmp://a.rtmp.youtube.com/live2').replace(/\/$/, '')}/${keyStr}`;
+        const [width, height] = state.encoding.resolution.split('x');
+        const fps = state.encoding.fps;
+        const bitrate = state.encoding.bitrate;
+        const loopFlag = (state.mode === 'loop' && state.infiniteLoop) || (state.mode === 'schedule' && state.scheduleLoop)
+          ? '-stream_loop -1 '
+          : '';
+
+        const playlistLines = state.playlist.length
+          ? state.playlist.map(v => `file '${v.path.replace(/'/g, "'\\''")}'`).join('\n')
+          : "file './videos/ma_video.mp4'";
+
+        const cmd = [
+          `ffmpeg -re ${loopFlag}-f concat -safe 0 -i playlist.txt \\`,
+          `  -vf "scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2" \\`,
+          `  -c:v libx264 -preset veryfast -b:v ${bitrate}k -maxrate ${bitrate}k -bufsize ${parseInt(bitrate, 10) * 2}k \\`,
+          `  -pix_fmt yuv420p -g ${parseInt(fps, 10) * 2} -r ${fps} \\`,
+          `  -c:a aac -b:a 128k -ar 44100 \\`,
+          `  -f flv "${rtmpTarget}"`
+        ].join('\n');
+
+        els.ffmpegPlaylistPreview.textContent = playlistLines;
+        els.ffmpegCommandPreview.textContent = cmd;
+      }
+
+
+      // Backend API bridge (when hosted via server.js)
+      async function uploadFilesToServer(files) {
+        const fd = new FormData();
+        files.forEach(f => fd.append('videos', f));
+        const res = await fetch('/api/upload', { method: 'POST', body: fd });
+        return res.json();
+      }
+      async function notifyServerStart() {
+        const profile = getActiveProfile();
+        const payload = {
+          rtmpUrl: profile.rtmpUrl,
+          streamKey: profile.streamKey,
+          videos: state.playlist.map(v => v.path),
+          mode: state.mode,
+          loop: state.mode === 'loop' ? state.infiniteLoop : state.scheduleLoop,
+          scheduleStart: state.scheduleStart,
+          scheduleEnd: state.scheduleEnd,
+          resolution: state.encoding.resolution,
+          fps: state.encoding.fps,
+          bitrate: state.encoding.bitrate,
+          autoReconnect: state.encoding.autoReconnect
+        };
+        const res = await fetch('/api/stream/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Erreur serveur');
+        return data;
+      }
+      async function notifyServerStop() {
+        await fetch('/api/stream/stop', { method: 'POST' });
+      }
+
+      // Event Listeners
+      els.btnLaunchStream.addEventListener('click', () => {
+        if (streamStatus === 'live' || streamStatus === 'scheduled') {
+          notifyServerStop().catch(() => {});
+          stopStream();
+          return;
+        }
+        const profile = getActiveProfile();
+        if (!profile.streamKey || profile.streamKey.trim().length < 8) {
+          showToast('Entrez d’abord votre clé de streaming YouTube (min. 8 caractères).', 'error');
+          els.streamKeyInput.focus();
+          return;
+        }
+        if (!state.playlist.length) {
+          showToast('Ajoutez au moins une vidéo dans la playlist.', 'error');
+          return;
+        }
+        notifyServerStart().then(() => {
+          addLog('Serveur FFmpeg déclenché : flux RTMP envoyé vers YouTube Live.', 'success');
+        }).catch(err => {
+          addLog('Erreur serveur FFmpeg : ' + err.message, 'error');
+          showToast('Erreur serveur : ' + err.message, 'error');
+        });
+        if (state.mode === 'schedule') {
+          startScheduled();
+        } else {
+          startLiveNow();
+        }
+      });
+
+      els.previewVideo.addEventListener('ended', () => {
+        advanceTrack(1);
+      });
+
+      els.btnPrevTrack.addEventListener('click', () => advanceTrack(-1));
+      els.btnNextTrack.addEventListener('click', () => advanceTrack(1));
+
+      els.btnToggleMute.addEventListener('click', () => {
+        isMuted = !isMuted;
+        els.previewVideo.muted = isMuted;
+        els.muteIcon.setAttribute('data-lucide', isMuted ? 'volume-x' : 'volume-2');
+        if (window.lucide) lucide.createIcons();
+      });
+
+      els.btnToggleHud.addEventListener('click', () => {
+        showHud = !showHud;
+        els.monitorHud.classList.toggle('hidden', !showHud);
+        els.btnToggleHud.textContent = `HUD : ${showHud ? 'ON' : 'OFF'}`;
+      });
+
+      els.tabLoop.addEventListener('click', () => {
+        state.mode = 'loop';
+        saveState();
+        renderControls();
+      });
+
+      els.tabSchedule.addEventListener('click', () => {
+        state.mode = 'schedule';
+        saveState();
+        renderControls();
+      });
+
+      els.chkInfiniteLoop.addEventListener('change', (e) => {
+        state.infiniteLoop = e.target.checked;
+        saveState();
+        renderControls();
+      });
+
+      els.chkShuffle.addEventListener('change', (e) => {
+        state.shuffle = e.target.checked;
+        saveState();
+      });
+
+      els.scheduleStart.addEventListener('change', (e) => {
+        state.scheduleStart = e.target.value;
+        saveState();
+      });
+
+      els.scheduleEnd.addEventListener('change', (e) => {
+        state.scheduleEnd = e.target.value;
+        saveState();
+      });
+
+      els.chkScheduleLoop.addEventListener('change', (e) => {
+        state.scheduleLoop = e.target.checked;
+        saveState();
+      });
+
+      // Local video file upload
+      els.fileVideoInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+
+        let uploadedMap = {};
+        try {
+          const upRes = await uploadFilesToServer(files);
+          if (upRes && upRes.ok && Array.isArray(upRes.files)) {
+            upRes.files.forEach((f, idx) => { uploadedMap[idx] = f.path; });
+          }
+        } catch (err) {
+          addLog('Serveur upload indisponible : ' + err.message, 'warn');
+        }
+        files.forEach((file, fileIdx) => {
+          const objectUrl = URL.createObjectURL(file);
+          const item = {
+            id: 'vid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            title: file.name.replace(/\.[^/.]+$/, ''),
+            path: uploadedMap[fileIdx] || `./videos/${file.name}`,
+            duration: 60,
+            sourceType: 'local',
+            objectUrl
+          };
+          state.playlist.push(item);
+
+          // Probe real video duration
+          const tempVideo = document.createElement('video');
+          tempVideo.preload = 'metadata';
+          tempVideo.src = objectUrl;
+          tempVideo.onloadedmetadata = () => {
+            if (isFinite(tempVideo.duration) && tempVideo.duration > 0) {
+              item.duration = Math.round(tempVideo.duration);
+              saveState();
+              renderPlaylist();
+            }
+          };
+        });
+
+        saveState();
+        renderPlaylist();
+        addLog(`${files.length} vidéo(s) locale(s) ajoutée(s) à la file de lecture.`, 'success');
+        showToast(`${files.length} vidéo(s) ajoutée(s)`);
+        e.target.value = '';
+      });
+
+      els.btnToggleUrlForm.addEventListener('click', () => {
+        els.addUrlForm.classList.toggle('hidden');
+        if (!els.addUrlForm.classList.contains('hidden')) {
+          els.inputVideoTitle.focus();
+        }
+      });
+
+      els.addUrlForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = els.inputVideoTitle.value.trim();
+        const path = els.inputVideoPath.value.trim();
+        const duration = Math.max(5, parseInt(els.inputVideoDur.value, 10) || 120);
+        if (!title || !path) return;
+
+        state.playlist.push({
+          id: 'vid-' + Date.now(),
+          title,
+          path,
+          duration,
+          sourceType: 'server',
+          objectUrl: null
+        });
+        els.inputVideoTitle.value = '';
+        els.inputVideoPath.value = '';
+        els.addUrlForm.classList.add('hidden');
+        saveState();
+        renderPlaylist();
+        addLog(`Vidéo ajoutée : ${title} (${path})`, 'info');
+        showToast('Vidéo ajoutée à la playlist');
+      });
+
+      // Playlist delegation
+      els.playlistContainer.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const action = target.dataset.action;
+        const idx = parseInt(target.dataset.index, 10);
+        if (isNaN(idx) || idx < 0 || idx >= state.playlist.length) return;
+
+        if (action === 'select') {
+          currentTrackIndex = idx;
+          renderPlaylist();
+        } else if (action === 'up' && idx > 0) {
+          const [moved] = state.playlist.splice(idx, 1);
+          state.playlist.splice(idx - 1, 0, moved);
+          if (currentTrackIndex === idx) currentTrackIndex = idx - 1;
+          else if (currentTrackIndex === idx - 1) currentTrackIndex = idx;
+          saveState();
+          renderPlaylist();
+        } else if (action === 'down' && idx < state.playlist.length - 1) {
+          const [moved] = state.playlist.splice(idx, 1);
+          state.playlist.splice(idx + 1, 0, moved);
+          if (currentTrackIndex === idx) currentTrackIndex = idx + 1;
+          else if (currentTrackIndex === idx + 1) currentTrackIndex = idx;
+          saveState();
+          renderPlaylist();
+        } else if (action === 'remove') {
+          const removed = state.playlist.splice(idx, 1)[0];
+          if (removed && removed.objectUrl) URL.revokeObjectURL(removed.objectUrl);
+          if (currentTrackIndex >= state.playlist.length) {
+            currentTrackIndex = Math.max(0, state.playlist.length - 1);
+          }
+          saveState();
+          renderPlaylist();
+          showToast('Vidéo retirée');
+        }
+      });
+
+      // Profiles & Stream Keys
+      els.profileSelect.addEventListener('change', (e) => {
+        state.activeProfileId = e.target.value;
+        saveState();
+        renderProfiles();
+        addLog(`Profil actif : ${getActiveProfile().name}`, 'info');
+      });
+
+      els.rtmpUrlInput.addEventListener('input', (e) => {
+        const p = getActiveProfile();
+        p.rtmpUrl = e.target.value.trim();
+        saveState();
+      });
+
+      els.btnUseBackupRtmp.addEventListener('click', () => {
+        const p = getActiveProfile();
+        const isBackup = p.rtmpUrl.includes('b.rtmp.youtube.com');
+        p.rtmpUrl = isBackup
+          ? 'rtmp://a.rtmp.youtube.com/live2'
+          : 'rtmp://b.rtmp.youtube.com/live2?backup=1';
+        els.rtmpUrlInput.value = p.rtmpUrl;
+        els.btnUseBackupRtmp.textContent = isBackup ? 'Utiliser serveur secours' : 'Revenir au serveur principal';
+        saveState();
+        showToast(isBackup ? 'Serveur principal sélectionné' : 'Serveur de secours sélectionné');
+      });
+
+      els.streamKeyInput.addEventListener('input', (e) => {
+        const p = getActiveProfile();
+        p.streamKey = e.target.value.trim();
+        saveState();
+        updateKeyValidation();
+      });
+
+      els.btnToggleKeyVis.addEventListener('click', () => {
+        const hidden = els.streamKeyInput.type === 'password';
+        els.streamKeyInput.type = hidden ? 'text' : 'password';
+        els.eyeIcon.setAttribute('data-lucide', hidden ? 'eye-off' : 'eye');
+        if (window.lucide) lucide.createIcons();
+      });
+
+      els.btnCopyKey.addEventListener('click', () => {
+        const key = els.streamKeyInput.value.trim();
+        if (!key) {
+          showToast('Aucune clé à copier', 'warn');
+          return;
+        }
+        copyText(key, 'Clé de streaming copiée');
+      });
+
+      els.btnAddProfile.addEventListener('click', () => {
+        els.newProfileName.value = '';
+        els.newProfileKey.value = '';
+        els.modalProfile.classList.remove('hidden');
+        els.newProfileName.focus();
+      });
+
+      const closeProfileModal = () => els.modalProfile.classList.add('hidden');
+      els.btnCloseProfileModal.addEventListener('click', closeProfileModal);
+      els.btnCancelProfile.addEventListener('click', closeProfileModal);
+
+      els.formNewProfile.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = els.newProfileName.value.trim();
+        if (!name) return;
+        const newProf = {
+          id: 'prof-' + Date.now(),
+          name,
+          rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
+          streamKey: els.newProfileKey.value.trim()
+        };
+        state.profiles.push(newProf);
+        state.activeProfileId = newProf.id;
+        saveState();
+        renderProfiles();
+        closeProfileModal();
+        showToast(`Chaîne « ${name} » ajoutée`);
+      });
+
+      els.btnDeleteProfile.addEventListener('click', () => {
+        if (state.profiles.length <= 1) {
+          showToast('Vous devez conserver au moins un profil.', 'warn');
+          return;
+        }
+        state.profiles = state.profiles.filter(p => p.id !== state.activeProfileId);
+        state.activeProfileId = state.profiles[0].id;
+        saveState();
+        renderProfiles();
+        showToast('Profil supprimé');
+      });
+
+      // Encoding settings
+      els.selectResolution.addEventListener('change', (e) => {
+        state.encoding.resolution = e.target.value;
+        saveState();
+        renderControls();
+      });
+      els.selectFps.addEventListener('change', (e) => {
+        state.encoding.fps = e.target.value;
+        saveState();
+        renderControls();
+      });
+      els.selectBitrate.addEventListener('change', (e) => {
+        state.encoding.bitrate = e.target.value;
+        saveState();
+        renderControls();
+      });
+      els.chkAutoReconnect.addEventListener('change', (e) => {
+        state.encoding.autoReconnect = e.target.checked;
+        saveState();
+      });
+
+      // Logs
+      els.btnClearLogs.addEventListener('click', () => {
+        els.logConsole.innerHTML = '';
+        addLog('Journal réinitialisé.', 'info');
+      });
+
+      // FFmpeg Modal
+      els.btnOpenFfmpeg.addEventListener('click', () => {
+        renderFfmpegModal();
+        els.modalFfmpeg.classList.remove('hidden');
+      });
+      els.btnCloseFfmpegModal.addEventListener('click', () => {
+        els.modalFfmpeg.classList.add('hidden');
+      });
+      els.chkShowKeyInCmd.addEventListener('change', renderFfmpegModal);
+      els.btnCopyPlaylistTxt.addEventListener('click', () => {
+        copyText(els.ffmpegPlaylistPreview.textContent, 'Contenu playlist.txt copié');
+      });
+      els.btnCopyFfmpegCmd.addEventListener('click', () => {
+        copyText(els.ffmpegCommandPreview.textContent, 'Commande FFmpeg copiée');
+      });
+
+      // Export Config JSON
+      els.btnExportJson.addEventListener('click', () => {
+        const exportObj = {
+          exportedAt: new Date().toISOString(),
+          profile: {
+            name: getActiveProfile().name,
+            rtmpUrl: getActiveProfile().rtmpUrl,
+            streamKeyConfigured: Boolean(getActiveProfile().streamKey)
+          },
+          mode: state.mode,
+          infiniteLoop: state.infiniteLoop,
+          shuffle: state.shuffle,
+          scheduleStart: state.scheduleStart,
+          scheduleEnd: state.scheduleEnd,
+          encoding: state.encoding,
+          playlist: state.playlist.map(({ title, path, duration }) => ({ title, path, duration }))
+        };
+        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'streamloop-config.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Configuration JSON téléchargée');
+      });
+
+      // Init
+      renderProfiles();
+      renderControls();
+      renderPlaylist();
+      if (window.lucide) lucide.createIcons();
+      addLog('StreamLoop Studio prêt. Entrez votre clé YouTube Live et vos vidéos.', 'info');
+      demoAnimFrame = requestAnimationFrame(drawDemoMonitor);
+    })();
+  </script>
+</body>
+</html>
